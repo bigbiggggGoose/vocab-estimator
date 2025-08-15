@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>选词测验</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; background: #fff; }
+        h1 { font-size: 24px; margin-bottom: 20px; }
+        .mode-selector button { margin: 5px; padding: 8px 16px; border: none; background: #ccc; border-radius: 4px; cursor: pointer; }
+        .mode-selector .active { background: #007BFF; color: #fff; }
+        #word-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+        .word-item { padding: 6px 12px; background: #e9ecef; border-radius: 20px; cursor: pointer; user-select: none; transition: background 0.3s, color 0.3s; }
+        .word-item.selected { background: #007BFF; color: #fff; }
+        #submitQuiz { display: block; margin: 30px auto; padding: 10px 20px; font-size: 16px; background: #28a745; color: #fff; border: none; border-radius: 6px; cursor: pointer; }
+        .result { margin-top: 20px; font-size: 18px; }
+    </style>
+</head>
+<body>
+<h1>选词测验</h1>
+<div class="mode-selector">
+    <span>选择模式：</span>
+    <button data-count="50" class="active">50 词</button>
+    <button data-count="100">100 词</button>
+    <button data-count="500">500 词</button>
+</div>
+<div id="word-list"></div>
+<button id="submitQuiz">提交测验</button>
+<div class="result" id="quizResult" style="display:none;">
+    <p>估算词汇量：<strong id="resEstimate"></strong></p>
+    <p>置信区间：[<span id="resCiLow"></span> – <span id="resCiHigh"></span>]</p>
+    <p>水平等级：<strong id="resLevel"></strong></p>
+</div>
+
+<script>
+    let currentCount = 50;
+    const modeBtns = document.querySelectorAll('.mode-selector button');
+    modeBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+            modeBtns.forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            currentCount = btn.dataset.count;
+            loadQuizWords();
+        });
+    });
+
+    async function loadQuizWords() {
+        try {
+            const resp = await fetch(`/api/v1/estimate/quiz/words?count=${currentCount}`);
+            const data = await resp.json();
+            const container = document.getElementById('word-list');
+            container.innerHTML = '';
+            data.words.forEach(word => {
+                const span = document.createElement('span');
+                span.className = 'word-item';
+                span.innerText = word;
+                span.addEventListener('click', () => span.classList.toggle('selected'));
+                container.appendChild(span);
+            });
+        } catch (err) {
+            alert('加载单词失败');
+        }
+    }
+
+    document.getElementById('submitQuiz').addEventListener('click', async () => {
+        const answers = Array.from(document.querySelectorAll('.word-item')).map(span => ({
+            word: span.innerText,
+            known: span.classList.contains('selected')
+        }));
+        const resp = await fetch('/api/v1/estimate/quiz', {
+            method: 'POST', headers: {'Content-Type':'application/json'},
+            body: JSON.stringify({ userId: 1, answers })
+        });
+        const result = await resp.json();
+        document.getElementById('resEstimate').innerText = result.estimate;
+        document.getElementById('resCiLow').innerText = result.ciLow;
+        document.getElementById('resCiHigh').innerText = result.ciHigh;
+        document.getElementById('resLevel').innerText = result.level;
+        document.getElementById('quizResult').style.display = 'block';
+    });
+
+    // 初次加载
+    loadQuizWords();
+</script>
+</body>
+</html>

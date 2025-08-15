@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8" />
+    <title>批量稳定性测试</title>
+</head>
+<body>
+<h1>批量稳定性测试</h1>
+
+<!-- 输入参数区域 -->
+<label>已知词比例（逗号分隔）:</label>
+<input id="proportions" value="10,30,50,70,90"/><br/>
+<label>测试长度（逗号分隔）:</label>
+<input id="lengths" value="200,300,400"/><br/>
+<label>重复次数:</label>
+<input id="runs" type="number" value="100"/><br/>
+
+<!-- 操作按钮 -->
+<button id="btnJson">获取 JSON 结果</button>
+<button id="btnCsv">导出 CSV 并下载</button>
+
+<!-- 结果显示 -->
+<pre id="output"></pre>
+
+<script>
+    const apiBase = '/api/v1/batch';
+
+    function parseList(str) {
+        return str.split(',')
+            .map(s => parseInt(s.trim()))
+            .filter(n => !isNaN(n));
+    }
+
+    document.getElementById('btnJson').onclick = async () => {
+        const body = {
+            proportions: parseList(document.getElementById('proportions').value),
+            lengths: parseList(document.getElementById('lengths').value),
+            runs: parseInt(document.getElementById('runs').value)
+        };
+        const res = await fetch(`${apiBase}/stability`, {
+            method: 'POST',
+            headers: {'Content-Type':'application/json'},
+            body: JSON.stringify(body)
+        });
+        const data = await res.json();
+        document.getElementById('output').textContent = JSON.stringify(data, null, 2);
+    };
+
+    document.getElementById('btnCsv').onclick = async () => {
+        const body = {
+            proportions: parseList(document.getElementById('proportions').value),
+            lengths: parseList(document.getElementById('lengths').value),
+            runs: parseInt(document.getElementById('runs').value)
+        };
+        const res = await fetch(`${apiBase}/export`, {
+            method: 'POST',
+            headers: {'Content-Type':'application/json'},
+            body: JSON.stringify(body)
+        });
+        if (res.ok) {
+            // 以 Blob 形式下载
+            const blob = await res.blob();
+            const url = URL.createObjectURL(blob);
+            const a   = document.createElement('a');
+            a.href     = url;
+            a.download = 'batch_result.csv';
+            a.click();
+            URL.revokeObjectURL(url);
+        } else {
+            console.error('导出失败', await res.text());
+        }
+    };
+</script>
+</body>
+</html>
